@@ -26,6 +26,9 @@
   .chk { display:flex; gap:8px; align-items:center; font-size:.9rem; margin:12px 0; }
   [hidden] { display:none !important; }
   .gate-note { font-size:.85rem; color:#6b7c8c; }
+  .chk { display:flex; gap:8px; align-items:center; font-size:.9rem; margin:12px 0; }
+  [hidden] { display:none !important; }
+  .gate-note { font-size:.85rem; color:#6b7c8c; }
 </style>
 </head>
 <body>
@@ -155,8 +158,8 @@ const enc = new TextEncoder();
 const PUBLIC_JWK = {
   "kty": "EC",
   "crv": "P-256",
-  "x": "b3ZDiJrdeBfdmtVKRHpIptKVitN0vBTZHGBz-uln-0w",
-  "y": "1oQUJFxjxbcBNFqSwWjXQ-gSSLZHUrRmOyCkrSVklC0"
+  "x": "yd2sJpn80WTuP6XbNJZRl3h70-88HNnp0Til1FNTUo4",
+  "y": "5SndowoIaO88jrfuJzkgjpdp8ArUJTC_M7VU_14tX2M"
 };
 
 const CODE_PREFIX = 'BGD1|';
@@ -241,6 +244,53 @@ async function verifyCode(deviceId, code, now = Date.now()) {
   return { ok: true, kind, activateBy: activateByMs };
 }
 
+
+/* ---------- سيرفر التفعيل (Google Apps Script) ---------- */
+const SERVER_FILE = 'license-server.json';
+let _srv = null;
+
+/** لينك السيرفر: من ملف license-server.json اللي جنب الصفحة */
+async function serverUrl() {
+  if (_srv !== null) return _srv;
+  try {
+    const r = await fetch(SERVER_FILE, { cache: 'no-store' });
+    if (!r.ok) { _srv = ''; return _srv; }
+    const j = await r.json();
+    _srv = String((j && j.url) || '').trim();
+  } catch (e) { _srv = ''; }
+  return _srv;
+}
+
+function jsonp(url, params, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    const cb = 'bgdcb_' + Math.random().toString(36).slice(2);
+    const s = document.createElement('script');
+    let done = false;
+    const finish = (fn, v) => { if (done) return; done = true; clearTimeout(t); try { delete window[cb]; } catch (e) {} s.remove(); fn(v); };
+    const t = setTimeout(() => finish(reject, new Error('timeout')), timeoutMs);
+    window[cb] = (data) => finish(resolve, data);
+    s.onerror = () => finish(reject, new Error('net'));
+    const q = new URLSearchParams(Object.assign({}, params, { callback: cb })).toString();
+    s.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + q;
+    document.head.appendChild(s);
+  });
+}
+
+/** تفعيل على السيرفر — بيرجّع {ok, expiresAt, kind} أو {ok:false, reason} */
+function serverActivate(url, deviceId, code) {
+  return jsonp(url, { action: 'activate', device: String(deviceId || '').trim().toUpperCase(), code: String(code || '').trim().toUpperCase() });
+}
+
+/** فحص حالة الترخيص على السيرفر (للإلغاء والتجديد) */
+function serverCheck(url, deviceId, code) {
+  return jsonp(url, { action: 'check', device: String(deviceId || '').trim().toUpperCase(), code: String(code || '').trim().toUpperCase() });
+}
+
+/** تسجيل كود جديد في السجل (من المولّد بس، ومعاه التوكن) */
+function serverRegister(url, o) {
+  return jsonp(url, { action: 'register', device: String(o.device || '').trim().toUpperCase(), code: String(o.code || '').trim().toUpperCase(), kind: o.kind || 'T', exp: String(o.exp || ''), token: String(o.token || '') });
+}
+
 /* ---------- حالة النسخة ---------- */
 function newDeviceId() {
   const rnd = () => Math.random().toString(36).slice(2, 6).toUpperCase();
@@ -289,7 +339,12 @@ function licenseLabel(l) {
    من غير الكلمة، الصفحة مش بتقدر توقّع أي كود صالح.
    ============================================================ */
 
-const KEY_BOX={"salt":"RLMTE+6+sKB4ufpl1+Zy8A==","iv":"Fn2+adJTGvWN/x0L","ct":"L0iSlIK9kCafDf3v6a9H22pvtr5d5zOz7XrhEk1L6UsyEzodOnT1pUkGD4fP0OjPBba/N29ytn7Ll0nGzkZWNZi77YXswkRn/1jVzeyTlPIKGAB3BozJSKC5m9XRTUqItWqC2PFARcXmpMzTWCVg+q6FMMATZVw5jUrI0NlRqafk0Hznt/8PvvNaA27QKzP2qzZkArzQbcr89w==","iter":250000};          /* { salt, iv, ct, iter } — كله base64 */
+const KEY_BOX = {
+  "salt": "LxMtDQwI7dSOurAbkld9bg==",
+  "iv": "IjAxCMFWs2PpGuMx",
+  "ct": "Xd4Uex7e1ugvHoawl730+lsD/NQPob/xi0eGiN1Q3os0EGLPzPooAc90AD+B5nXdOcEo+W2JQ/ZQrqAwO0zz2Fj/gmjLZNwijkGaFarTzogv49vCIB08KkkYtrspwXjQ48Ym6nIRfS35zE+AqhTpryT8lNVDw/JC3Upg3MTSUPgn+9WoYJQow6Jk3zQM1Q516FKPrbBp/SjUUQ==",
+  "iter": 250000
+};          /* { salt, iv, ct, iter } — كله base64 */
 const PASS_STORE = 'bgd_keys_pass_v2';
 
 function b64d(s) {
@@ -371,45 +426,6 @@ $('btnForget').onclick = () => {
   setGate(false);
 };
 
-
-/* ---------- تسجيل الكود على سيرفر التفعيل ---------- */
-const DEFAULT_SRV = 'https://script.google.com/macros/s/AKfycbxH9OyFKcjm52diyvlSp7B8Jh97J2wuMqrKC7ZNeGjlvtfvFFGOQcfrZQnUPL0AHaCo/exec';
-const DEFAULT_TOK = 'CG6ydBtSRqJcSzK93vEh8Q1vt92Pz52PZBHQBrGS310n';
-const SRV_STORE = 'bgd_keys_srv';
-const TOK_STORE = 'bgd_keys_tok';
-
-function jsonpGet(url, params, timeoutMs = 15000) {
-  return new Promise((resolve, reject) => {
-    const cb = 'bgdcb_' + Math.random().toString(36).slice(2);
-    const s = document.createElement('script');
-    let done = false;
-    const finish = (fn, v) => { if (done) return; done = true; clearTimeout(t); try { delete window[cb]; } catch (e) {} s.remove(); fn(v); };
-    const t = setTimeout(() => finish(reject, new Error('timeout')), timeoutMs);
-    window[cb] = (d) => finish(resolve, d);
-    s.onerror = () => finish(reject, new Error('net'));
-    const q = new URLSearchParams(Object.assign({}, params, { callback: cb })).toString();
-    s.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + q;
-    document.head.appendChild(s);
-  });
-}
-
-async function registerOnServer(deviceId, code, kind, activateByMs) {
-  const srv = ($('srv') && $('srv').value || '').trim();
-  const tok = ($('tok') && $('tok').value || '').trim();
-  if (!srv) return null;
-  if (!tok) return { ok: false, reason: 'محتاج توكن التسجيل.' };
-  try {
-    return await jsonpGet(srv, { action: 'register', device: deviceId, code: code, kind: kind, exp: String(activateByMs), token: tok });
-  } catch (e) { return { ok: false, reason: 'السيرفر مش راضي يوصل.' }; }
-}
-
-try {
-  const s = localStorage.getItem(SRV_STORE); $('srv').value = s || DEFAULT_SRV;
-  const t = localStorage.getItem(TOK_STORE); $('tok').value = t || DEFAULT_TOK;
-} catch (e) { $('srv').value = DEFAULT_SRV; $('tok').value = DEFAULT_TOK; }
-$('srv').addEventListener('change', () => { try { localStorage.setItem(SRV_STORE, $('srv').value.trim()); } catch (e) {} });
-$('tok').addEventListener('change', () => { try { localStorage.setItem(TOK_STORE, $('tok').value.trim()); } catch (e) {} });
-
 function dayMs(n) { return Date.now() + n * 86400000; }
 
 async function show(kind) {
@@ -422,14 +438,10 @@ async function show(kind) {
   try {
     const code = await issueCode(dev, kind, dayMs(days));
     const check = await verifyCode(dev, code);
-    const reg = await registerOnServer(dev, code, kind, dayMs(days));
     out.innerHTML = '<div class="code" id="codeBox">' + code + '</div>' +
       '<p class="muted">' + (kind === 'T' ? 'تجربة ٧ أيام من لحظة التفعيل' : 'سنة كاملة من لحظة التفعيل') +
       ' — لازم يتفعّل قبل ' + new Date(dayMs(days)).toLocaleDateString('ar-EG') +
-      ' · ' + (check.ok ? '<span class="ok">التوقيع سليم</span>' : '<span class="warn">التوقيع مش سليم</span>') +
-      (reg === null ? ' · <span class="muted">مش مسجل على سيرفر (شغال أوفلاين)</span>'
-        : reg && reg.ok ? ' · <span class="ok">اتسجل على السيرفر</span>'
-        : ' · <span class="warn">التسجيل على السيرفر فشل: ' + ((reg && reg.reason) || '') + '</span>') + '</p>' +
+      ' · ' + (check.ok ? '<span class="ok">التوقيع سليم</span>' : '<span class="warn">التوقيع مش سليم</span>') + '</p>' +
       '<div class="row"><button id="btnCopy" class="soft">نسخ الكود</button></div>';
     $('btnCopy').onclick = async () => {
       try { await navigator.clipboard.writeText(code); $('btnCopy').textContent = 'اتنسخ'; }
