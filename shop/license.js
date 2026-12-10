@@ -168,6 +168,53 @@ export async function verifyCode(deviceId, code, now = Date.now()) {
   return { ok: true, kind, activateBy: activateByMs };
 }
 
+
+/* ---------- سيرفر التفعيل (Google Apps Script) ---------- */
+const SERVER_FILE = 'license-server.json';
+let _srv = null;
+
+/** لينك السيرفر: من ملف license-server.json اللي جنب الصفحة */
+export async function serverUrl() {
+  if (_srv !== null) return _srv;
+  try {
+    const r = await fetch(SERVER_FILE, { cache: 'no-store' });
+    if (!r.ok) { _srv = ''; return _srv; }
+    const j = await r.json();
+    _srv = String((j && j.url) || '').trim();
+  } catch (e) { _srv = ''; }
+  return _srv;
+}
+
+function jsonp(url, params, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    const cb = 'bgdcb_' + Math.random().toString(36).slice(2);
+    const s = document.createElement('script');
+    let done = false;
+    const finish = (fn, v) => { if (done) return; done = true; clearTimeout(t); try { delete window[cb]; } catch (e) {} s.remove(); fn(v); };
+    const t = setTimeout(() => finish(reject, new Error('timeout')), timeoutMs);
+    window[cb] = (data) => finish(resolve, data);
+    s.onerror = () => finish(reject, new Error('net'));
+    const q = new URLSearchParams(Object.assign({}, params, { callback: cb })).toString();
+    s.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + q;
+    document.head.appendChild(s);
+  });
+}
+
+/** تفعيل على السيرفر — بيرجّع {ok, expiresAt, kind} أو {ok:false, reason} */
+export function serverActivate(url, deviceId, code) {
+  return jsonp(url, { action: 'activate', device: String(deviceId || '').trim().toUpperCase(), code: String(code || '').trim().toUpperCase() });
+}
+
+/** فحص حالة الترخيص على السيرفر (للإلغاء والتجديد) */
+export function serverCheck(url, deviceId, code) {
+  return jsonp(url, { action: 'check', device: String(deviceId || '').trim().toUpperCase(), code: String(code || '').trim().toUpperCase() });
+}
+
+/** تسجيل كود جديد في السجل (من المولّد بس، ومعاه التوكن) */
+export function serverRegister(url, o) {
+  return jsonp(url, { action: 'register', device: String(o.device || '').trim().toUpperCase(), code: String(o.code || '').trim().toUpperCase(), kind: o.kind || 'T', exp: String(o.exp || ''), token: String(o.token || '') });
+}
+
 /* ---------- حالة النسخة ---------- */
 export function newDeviceId() {
   const rnd = () => Math.random().toString(36).slice(2, 6).toUpperCase();

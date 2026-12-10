@@ -53,9 +53,31 @@ async function init() {
   updateNetChip();
   $('#appVersion').textContent = VERSION;
   $('#todayLabel').textContent = dayName(Date.now()) + ' ' + shortDate(Date.now());
+  checkServerLicense();
   registerSW();
   setupInstall();
   setupVoiceSupport();
+}
+
+async function checkServerLicense() {
+  const act = state.settings.activation;
+  if (!act || !act.code) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  const srv = await L.serverUrl();
+  if (!srv) return;
+  let s = null;
+  try { s = await L.serverCheck(srv, state.settings.deviceId, act.code); } catch (e) { return; }
+  if (!s) return;
+  if (s.ok === false) {
+    state.settings = await db.saveSettings({ activation: null });
+    await initLicense(); renderAll();
+    toast('الترخيص اتوقف — كلم محمد للتفعيل', 'bad');
+    return;
+  }
+  if (s.expiresAt && s.expiresAt !== act.expiresAt) {
+    state.settings = await db.saveSettings({ activation: Object.assign({}, act, { expiresAt: s.expiresAt }) });
+    await initLicense(); renderAll();
+  }
 }
 
 async function reloadData() {
@@ -101,13 +123,25 @@ async function activateCode(code) {
   }
   const v = await L.verifyCode(state.settings.deviceId, raw);
   if (!v.ok) return { ok: false, message: v.reason };
-  const days = L.KINDS[v.kind].days;
-  const activation = { code: raw.toUpperCase(), kind: v.kind, startedAt: Date.now(), expiresAt: Date.now() + days * 86400000 };
+  let days = L.KINDS[v.kind].days;
+  let expiresAt = Date.now() + days * 86400000;
+  let kind = v.kind;
+  const srv = await L.serverUrl();
+  if (srv) {
+    let s = null;
+    try { s = await L.serverActivate(srv, state.settings.deviceId, raw); }
+    catch (e) { return { ok: false, message: 'التفعيل محتاج إنترنت مرة واحدة. اتأكد من الشبكة وجرب تاني.' }; }
+    if (!s || !s.ok) return { ok: false, message: (s && s.reason) || 'السيرفر رفض التفعيل.' };
+    if (s.kind) kind = s.kind;
+    if (s.expiresAt) expiresAt = s.expiresAt;
+    days = Math.max(1, Math.round((expiresAt - Date.now()) / 86400000));
+  }
+  const activation = { code: raw.toUpperCase(), kind: kind, startedAt: Date.now(), expiresAt: expiresAt, server: !!srv };
   const usedCodes = Array.from(new Set([...(state.settings.usedCodes || []), raw.toUpperCase()])).slice(-50);
   state.settings = await db.saveSettings({ activation, usedCodes });
   await initLicense();
   renderAll();
-  return { ok: true, message: 'اتفعّلت — ' + days + ' يوم من دلوقتي.' };
+  return { ok: true, message: 'اتفعّلت — ' + days + ' يوم من دلوقتي.' + (srv ? ' (اتسجلت على السيرفر)' : '') };
 }
 
 async function changeAdminPassword(oldPass, newPass) {
