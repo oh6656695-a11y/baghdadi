@@ -99,7 +99,7 @@ async function activateCode(code) {
   if (state.settings.usedCodes && state.settings.usedCodes.includes(raw.toUpperCase())) {
     return { ok: false, message: 'الكود ده استُخدم قبل كده على الجهاز.' };
   }
-  const v = L.verifyCode(state.settings.deviceId, raw);
+  const v = await L.verifyCode(state.settings.deviceId, raw);
   if (!v.ok) return { ok: false, message: v.reason };
   const days = L.KINDS[v.kind].days;
   const activation = { code: raw.toUpperCase(), kind: v.kind, startedAt: Date.now(), expiresAt: Date.now() + days * 86400000 };

@@ -1,7 +1,8 @@
 /* ============================================================
    الترخيص — التحقق من أكواد التفعيل (نسخة التطبيق)
-   الكود موقّع بـ HMAC-SHA256 ومربوط بمعرّف الجهاز ونوع الكود
-   (تجربة ٧ أيام / سنة) وتاريخ آخر يوم لاستخدام الكود.
+   الكود بيتوقّع توقيع رقمي ECDSA P-256. النسخة فيها المفتاح العام
+   للتحقق بس — مفيش أي مفتاح سري جواها. التوقيع نفسه بيتعمل في
+   مولّد الأكواد بمفتاح خاص مقفول بكلمة سر.
    التحقق بيحصل على الجهاز من غير إنترنت.
    ============================================================ */
 
@@ -22,7 +23,7 @@ export const KINDS = {
 
 const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
-/* ---------- SHA-256 ---------- */
+/* ---------- SHA-256 (لبصمة الجهاز بس) ---------- */
 const K256 = [
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
   0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -77,28 +78,22 @@ function sha256(bytes) {
 
 const enc = new TextEncoder();
 
-/* مفتاح التوقيع — متخزن مشفّر مش كنص صريح */
-const _kt = [192, 156, 140, 242, 213, 122, 94, 64, 213, 74, 70, 65, 192, 42, 104, 36,
-  133, 77, 32, 89, 93, 188, 22, 36, 86, 216, 154, 246, 147, 137, 73, 218];
+/* المفتاح العام للتحقق — بيتنشر مع النسخة، ومينفعش يوّقع بيه حاجة */
+const PUBLIC_JWK = {
+  "kty": "EC",
+  "crv": "P-256",
+  "x": "b3ZDiJrdeBfdmtVKRHpIptKVitN0vBTZHGBz-uln-0w",
+  "y": "1oQUJFxjxbcBNFqSwWjXQ-gSSLZHUrRmOyCkrSVklC0"
+};
 
-function _kb() {
-  const out = new Uint8Array(_kt.length);
-  for (let i = 0; i < _kt.length; i++) out[i] = _kt[i] ^ ((0x5a + i * 17) & 0xff);
-  return out;
-}
+const CODE_PREFIX = 'BGD1|';
+const SIG_CHARS = 103;                     /* 64 بايت × 5 بت للحرف */
+const BODY_LEN = 8 + SIG_CHARS;
 
-function hmac(msg) {
-  let key = _kb();
-  if (key.length > 64) key = sha256(key);
-  const k = new Uint8Array(64);
-  k.set(key);
-  const m = enc.encode(msg);
-  const inner = new Uint8Array(64 + m.length);
-  const outer = new Uint8Array(64 + 32);
-  for (let i = 0; i < 64; i++) { inner[i] = k[i] ^ 0x36; outer[i] = k[i] ^ 0x5c; }
-  inner.set(m, 64);
-  outer.set(sha256(inner), 64);
-  return sha256(outer);
+let _pub = null;
+async function pubKey() {
+  if (!_pub) _pub = await crypto.subtle.importKey('jwk', PUBLIC_JWK, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+  return _pub;
 }
 
 function chars(bytes, count) {
@@ -123,34 +118,51 @@ function decodeDay(s) {
   return v;
 }
 
-/** بصمة الجهاز (٤ حروف) */
+/** بصمة الجهاز (٤ حروف) — دالة عامة، مش سر */
 export function deviceTag(deviceId) {
-  return chars(hmac('dev|' + String(deviceId).trim().toUpperCase()), 4);
+  return chars(sha256(enc.encode('dev|' + String(deviceId).trim().toUpperCase())), 4);
 }
 
-function sign(deviceId, payload) {
-  return chars(hmac('code|' + String(deviceId).trim().toUpperCase() + '|' + payload), 10);
+function decodeSig(s) {
+  if (s.length !== SIG_CHARS) return null;
+  const out = new Uint8Array(64);
+  let val = 0, bits = 0, oi = 0;
+  for (const ch of s) {
+    const idx = ALPHABET.indexOf(ch);
+    if (idx < 0) return null;
+    val = ((val << 5) | idx) & 0xffff;
+    bits += 5;
+    if (bits >= 8) { bits -= 8; out[oi++] = (val >> bits) & 0xff; }
+  }
+  return oi === 64 ? out : null;
 }
 
 function group(s) {
-  return 'BGD-' + s.match(/.{4}/g).join('-');
+  return 'BGD-' + s.match(/.{4}/g).join('-') + (s.length % 4 ? '-' + s.slice(-(s.length % 4)) : '');
 }
 
-
-
 /** التحقق من الكود: بيرجّع {ok, kind, activateBy} أو {ok:false, reason} */
-export function verifyCode(deviceId, code, now = Date.now()) {
+export async function verifyCode(deviceId, code, now = Date.now()) {
+  if (!globalThis.crypto || !crypto.subtle) {
+    return { ok: false, reason: 'المتصفح ده مش بيدعم التحقق الآمن — افتح النسخة من اللينك أو من التطبيق المثبّت.' };
+  }
   const norm = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (!norm.startsWith('BGD') || norm.length !== 23) return { ok: false, reason: 'الكود ناقص أو فيه حروف زيادة.' };
+  if (!norm.startsWith('BGD')) return { ok: false, reason: 'الكود مش من أكواد النظام.' };
   const body = norm.slice(3);
-  const payload = body.slice(0, 10);
-  const sig = body.slice(10);
+  if (body.length !== BODY_LEN) return { ok: false, reason: 'الكود ناقص أو فيه حروف زيادة.' };
+  const payload = body.slice(0, 8);
+  const sig = decodeSig(body.slice(8));
+  if (!sig) return { ok: false, reason: 'الكود مش مقروء — اتأكد من الحروف.' };
   const kind = payload[4];
   if (!KINDS[kind]) return { ok: false, reason: 'الكود مش من أكواد النظام.' };
   const activateBy = decodeDay(payload.slice(5, 8));
   if (activateBy == null) return { ok: false, reason: 'الكود مش مقروء — اتأكد من الحروف.' };
   if (payload.slice(0, 4) !== deviceTag(deviceId)) return { ok: false, reason: 'الكود ده لجهاز تاني.' };
-  if (sign(deviceId, payload) !== sig) return { ok: false, reason: 'الكود غلط — اتأكد من الحروف والأرقام.' };
+  let ok = false;
+  try {
+    ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, await pubKey(), sig, enc.encode(CODE_PREFIX + payload));
+  } catch (e) { ok = false; }
+  if (!ok) return { ok: false, reason: 'الكود غلط أو متعدّل — اطلب كود جديد.' };
   const activateByMs = (activateBy + EPOCH_DAY) * DAY_MS + DAY_MS - 1;
   if (now > activateByMs) return { ok: false, reason: 'الكود ده انتهت صلاحيته — اطلب كود جديد.' };
   return { ok: true, kind, activateBy: activateByMs };
