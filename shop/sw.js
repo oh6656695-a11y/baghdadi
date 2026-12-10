@@ -1,5 +1,5 @@
 /* Service Worker — بيخلي النظام يفتح ويشتغل بدون إنترنت بعد أول زيارة */
-const CACHE = 'kashier-v1.1.0';
+const CACHE = 'kashier-v1.2.0';
 const ASSETS = [
   './',
   'index.html',
