@@ -426,6 +426,43 @@ $('btnForget').onclick = () => {
   setGate(false);
 };
 
+
+/* ---------- تسجيل الكود على سيرفر التفعيل ---------- */
+const SRV_STORE = 'bgd_keys_srv';
+const TOK_STORE = 'bgd_keys_tok';
+
+function jsonpGet(url, params, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    const cb = 'bgdcb_' + Math.random().toString(36).slice(2);
+    const s = document.createElement('script');
+    let done = false;
+    const finish = (fn, v) => { if (done) return; done = true; clearTimeout(t); try { delete window[cb]; } catch (e) {} s.remove(); fn(v); };
+    const t = setTimeout(() => finish(reject, new Error('timeout')), timeoutMs);
+    window[cb] = (d) => finish(resolve, d);
+    s.onerror = () => finish(reject, new Error('net'));
+    const q = new URLSearchParams(Object.assign({}, params, { callback: cb })).toString();
+    s.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + q;
+    document.head.appendChild(s);
+  });
+}
+
+async function registerOnServer(deviceId, code, kind, activateByMs) {
+  const srv = ($('srv') && $('srv').value || '').trim();
+  const tok = ($('tok') && $('tok').value || '').trim();
+  if (!srv) return null;
+  if (!tok) return { ok: false, reason: 'محتاج توكن التسجيل.' };
+  try {
+    return await jsonpGet(srv, { action: 'register', device: deviceId, code: code, kind: kind, exp: String(activateByMs), token: tok });
+  } catch (e) { return { ok: false, reason: 'السيرفر مش راضي يوصل.' }; }
+}
+
+try {
+  const s = localStorage.getItem(SRV_STORE); if (s) $('srv').value = s;
+  const t = localStorage.getItem(TOK_STORE); if (t) $('tok').value = t;
+} catch (e) {}
+$('srv').addEventListener('change', () => { try { localStorage.setItem(SRV_STORE, $('srv').value.trim()); } catch (e) {} });
+$('tok').addEventListener('change', () => { try { localStorage.setItem(TOK_STORE, $('tok').value.trim()); } catch (e) {} });
+
 function dayMs(n) { return Date.now() + n * 86400000; }
 
 async function show(kind) {
@@ -438,10 +475,14 @@ async function show(kind) {
   try {
     const code = await issueCode(dev, kind, dayMs(days));
     const check = await verifyCode(dev, code);
+    const reg = await registerOnServer(dev, code, kind, dayMs(days));
     out.innerHTML = '<div class="code" id="codeBox">' + code + '</div>' +
       '<p class="muted">' + (kind === 'T' ? 'تجربة ٧ أيام من لحظة التفعيل' : 'سنة كاملة من لحظة التفعيل') +
       ' — لازم يتفعّل قبل ' + new Date(dayMs(days)).toLocaleDateString('ar-EG') +
-      ' · ' + (check.ok ? '<span class="ok">التوقيع سليم</span>' : '<span class="warn">التوقيع مش سليم</span>') + '</p>' +
+      ' · ' + (check.ok ? '<span class="ok">التوقيع سليم</span>' : '<span class="warn">التوقيع مش سليم</span>') +
+      (reg === null ? ' · <span class="muted">مش مسجل على سيرفر (شغال أوفلاين)</span>'
+        : reg && reg.ok ? ' · <span class="ok">اتسجل على السيرفر</span>'
+        : ' · <span class="warn">التسجيل على السيرفر فشل: ' + ((reg && reg.reason) || '') + '</span>') + '</p>' +
       '<div class="row"><button id="btnCopy" class="soft">نسخ الكود</button></div>';
     $('btnCopy').onclick = async () => {
       try { await navigator.clipboard.writeText(code); $('btnCopy').textContent = 'اتنسخ'; }
