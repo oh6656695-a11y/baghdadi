@@ -135,6 +135,8 @@ function renderLicenseUi() {
   $('#lockMsg').textContent = expired
     ? 'انتهت فترة التجربة — كلم محمد للتفعيل. البيانات كلها محفوظة زي ما هي.'
     : 'النسخة دي محتاجة كود تفعيل عشان تشتغل.';
+  const devEl = $('#lockDevId');
+  if (devEl) devEl.textContent = (state.settings && state.settings.deviceId) || '—';
 }
 
 function guardWrite() {
