@@ -23,14 +23,27 @@
   .code { font-family: ui-monospace, monospace; font-size:1.15rem; letter-spacing:1.5px; background:#0f1f2e; color:#fff; padding:14px; border-radius:12px; text-align:center; user-select:all; }
   .warn { color:#b45309; font-size:.8rem; }
   .ok { color: var(--primary); font-weight:700; }
+  .chk { display:flex; gap:8px; align-items:center; font-size:.9rem; margin:12px 0; }
+  [hidden] { display:none !important; }
+  .gate-note { font-size:.85rem; color:#6b7c8c; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>مولّد أكواد التفعيل</h1>
-  <p class="muted">الملف ده لمحمد بس — مش بينشر مع النسخة اللي بتتسلّم للمحل. الكود مربوط بمعرّف جهاز المحل ونوعه.</p>
+  <p class="muted">المولّد ده لمحمد بس — مش بينشر مع النسخة اللي بتتسلّم للمحل. المولّد مقفول بكلمة سر، ومفتاح التوقيع نفسه متخزن مشفّر بالكلمة: من غيرها الصفحة مش بتطلع أي كود صالح.</p>
 
-  <div class="card">
+  <div class="card" id="gate">
+    <h2>كلمة سر المولّد</h2>
+    <p class="gate-note">مفتاح التوقيع متخزن مشفّر بكلمة السر (PBKDF2 + AES-256-GCM). من غير الكلمة الصفحة مش بتقدر تولّد أي كود صالح.</p>
+    <label>كلمة السر</label>
+    <input id="pass" type="password" dir="ltr" autocomplete="current-password" placeholder="••••••••">
+    <label class="chk"><input type="checkbox" id="remember" checked> افتكر الكلمة على الجهاز ده</label>
+    <div class="row"><button id="btnUnlock">فتح المولّد</button></div>
+    <p class="gate-note" id="gateMsg"></p>
+  </div>
+
+  <div class="card" id="tool" hidden>
     <label>معرّف الجهاز (من لوحة الإدارة ← تبويب التفعيل)</label>
     <input id="dev" dir="ltr" placeholder="BGD-XXXX1234-ABCD">
     <label>صلاحية الكود نفسه (لحد ما يتفعّل)</label>
@@ -45,19 +58,20 @@
       <button id="btnY" class="soft">كود سنة كاملة</button>
     </div>
     <div class="out" id="out"></div>
+    <div class="row"><button id="btnForget" class="soft">قفل المولّد ونسيان الكلمة</button></div>
   </div>
 
   <div class="card">
-    <p class="muted">الكود بيتحسب من (معرّف الجهاز + نوعه + تاريخ آخر يوم لاستخدامه + رقم عشوائي)، والتوقيع HMAC-SHA256. النسخة بتتحقق منه أوفلاين من غير إنترنت.</p>
-    <p class="warn">الحماية دي بتمنع نسخ الكود لجهاز تاني وإعادة استخدامه. أي حد عنده ملف التطبيق ويقرا الجافاسكريبت بعناية يقدر يوصل للمفتاح ويولّد أكواد — حماية كاملة بتحتاج سيرفر.</p>
+    <p class="muted">الكود فيه بصمة الجهاز ونوعه وتاريخ آخر يوم لاستخدامه، والتوقيع توقيع رقمي ECDSA P-256 من المفتاح الخاص المقفول بكلمة السر. النسخة اللي عند المحل فيها المفتاح العام للتحقق بس، والتحقق بيحصل أوفلاين.</p>
+    <p class="warn">اللي الحماية دي بتمنعه فعلًا: حد يفتح لينك المولّد من غير كلمة السر ما يقدرش يطلّع كود صالح، واللي يقرا كود الصفحة بيلاقي نسخة مشفّرة بس. اللي لسه ممكن: اللي عنده المفتاح العام يقدر يتأكد من صحة أي كود لكن مش يقدر يوقّع واحد، واللي عنده نسخة المحل ويعدّل الجافاسكريبت بتاعها يقدر يفتحها بنفسه لأن التحقق بيحصل على جهاز العميل — قفل كامل بتحتاج سيرفر.</p>
   </div>
 </div>
 
-<script>
-/* ============================================================
+<script>/* ============================================================
    الترخيص — التحقق من أكواد التفعيل (نسخة التطبيق)
-   الكود موقّع بـ HMAC-SHA256 ومربوط بمعرّف الجهاز ونوع الكود
-   (تجربة ٧ أيام / سنة) وتاريخ آخر يوم لاستخدام الكود.
+   الكود بيتوقّع توقيع رقمي ECDSA P-256. النسخة فيها المفتاح العام
+   للتحقق بس — مفيش أي مفتاح سري جواها. التوقيع نفسه بيتعمل في
+   مولّد الأكواد بمفتاح خاص مقفول بكلمة سر.
    التحقق بيحصل على الجهاز من غير إنترنت.
    ============================================================ */
 
@@ -78,7 +92,7 @@ const KINDS = {
 
 const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
-/* ---------- SHA-256 ---------- */
+/* ---------- SHA-256 (لبصمة الجهاز بس) ---------- */
 const K256 = [
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
   0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -133,28 +147,22 @@ function sha256(bytes) {
 
 const enc = new TextEncoder();
 
-/* مفتاح التوقيع — متخزن مشفّر مش كنص صريح */
-const _kt = [192, 156, 140, 242, 213, 122, 94, 64, 213, 74, 70, 65, 192, 42, 104, 36,
-  133, 77, 32, 89, 93, 188, 22, 36, 86, 216, 154, 246, 147, 137, 73, 218];
+/* المفتاح العام للتحقق — بيتنشر مع النسخة، ومينفعش يوّقع بيه حاجة */
+const PUBLIC_JWK = {
+  "kty": "EC",
+  "crv": "P-256",
+  "x": "b3ZDiJrdeBfdmtVKRHpIptKVitN0vBTZHGBz-uln-0w",
+  "y": "1oQUJFxjxbcBNFqSwWjXQ-gSSLZHUrRmOyCkrSVklC0"
+};
 
-function _kb() {
-  const out = new Uint8Array(_kt.length);
-  for (let i = 0; i < _kt.length; i++) out[i] = _kt[i] ^ ((0x5a + i * 17) & 0xff);
-  return out;
-}
+const CODE_PREFIX = 'BGD1|';
+const SIG_CHARS = 103;                     /* 64 بايت × 5 بت للحرف */
+const BODY_LEN = 8 + SIG_CHARS;
 
-function hmac(msg) {
-  let key = _kb();
-  if (key.length > 64) key = sha256(key);
-  const k = new Uint8Array(64);
-  k.set(key);
-  const m = enc.encode(msg);
-  const inner = new Uint8Array(64 + m.length);
-  const outer = new Uint8Array(64 + 32);
-  for (let i = 0; i < 64; i++) { inner[i] = k[i] ^ 0x36; outer[i] = k[i] ^ 0x5c; }
-  inner.set(m, 64);
-  outer.set(sha256(inner), 64);
-  return sha256(outer);
+let _pub = null;
+async function pubKey() {
+  if (!_pub) _pub = await crypto.subtle.importKey('jwk', PUBLIC_JWK, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+  return _pub;
 }
 
 function chars(bytes, count) {
@@ -179,44 +187,51 @@ function decodeDay(s) {
   return v;
 }
 
-/** بصمة الجهاز (٤ حروف) */
+/** بصمة الجهاز (٤ حروف) — دالة عامة، مش سر */
 function deviceTag(deviceId) {
-  return chars(hmac('dev|' + String(deviceId).trim().toUpperCase()), 4);
+  return chars(sha256(enc.encode('dev|' + String(deviceId).trim().toUpperCase())), 4);
 }
 
-function sign(deviceId, payload) {
-  return chars(hmac('code|' + String(deviceId).trim().toUpperCase() + '|' + payload), 10);
+function decodeSig(s) {
+  if (s.length !== SIG_CHARS) return null;
+  const out = new Uint8Array(64);
+  let val = 0, bits = 0, oi = 0;
+  for (const ch of s) {
+    const idx = ALPHABET.indexOf(ch);
+    if (idx < 0) return null;
+    val = ((val << 5) | idx) & 0xffff;
+    bits += 5;
+    if (bits >= 8) { bits -= 8; out[oi++] = (val >> bits) & 0xff; }
+  }
+  return oi === 64 ? out : null;
 }
 
 function group(s) {
-  return 'BGD-' + s.match(/.{4}/g).join('-');
+  return 'BGD-' + s.match(/.{4}/g).join('-') + (s.length % 4 ? '-' + s.slice(-(s.length % 4)) : '');
 }
-
-/* ISSUE:START */
-/** توليد كود — بيتشال من نسخة التطبيق، موجود بس في ملف المولّد */
-function issueCode(deviceId, kind, activateByMs, nonce) {
-  if (!KINDS[kind]) throw new Error('نوع كود غير معروف');
-  const tag = deviceTag(deviceId);
-  const day = Math.max(0, Math.min(32767, dayOf(activateByMs)));
-  const n = (nonce == null ? Math.floor(Math.random() * 1024) : nonce) & 1023;
-  const payload = tag + kind + encodeDay(day) + ALPHABET[(n >> 5) & 31] + ALPHABET[n & 31];
-  return group(payload + sign(deviceId, payload));
-}
-/* ISSUE:END */
 
 /** التحقق من الكود: بيرجّع {ok, kind, activateBy} أو {ok:false, reason} */
-function verifyCode(deviceId, code, now = Date.now()) {
+async function verifyCode(deviceId, code, now = Date.now()) {
+  if (!globalThis.crypto || !crypto.subtle) {
+    return { ok: false, reason: 'المتصفح ده مش بيدعم التحقق الآمن — افتح النسخة من اللينك أو من التطبيق المثبّت.' };
+  }
   const norm = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (!norm.startsWith('BGD') || norm.length !== 23) return { ok: false, reason: 'الكود ناقص أو فيه حروف زيادة.' };
+  if (!norm.startsWith('BGD')) return { ok: false, reason: 'الكود مش من أكواد النظام.' };
   const body = norm.slice(3);
-  const payload = body.slice(0, 10);
-  const sig = body.slice(10);
+  if (body.length !== BODY_LEN) return { ok: false, reason: 'الكود ناقص أو فيه حروف زيادة.' };
+  const payload = body.slice(0, 8);
+  const sig = decodeSig(body.slice(8));
+  if (!sig) return { ok: false, reason: 'الكود مش مقروء — اتأكد من الحروف.' };
   const kind = payload[4];
   if (!KINDS[kind]) return { ok: false, reason: 'الكود مش من أكواد النظام.' };
   const activateBy = decodeDay(payload.slice(5, 8));
   if (activateBy == null) return { ok: false, reason: 'الكود مش مقروء — اتأكد من الحروف.' };
   if (payload.slice(0, 4) !== deviceTag(deviceId)) return { ok: false, reason: 'الكود ده لجهاز تاني.' };
-  if (sign(deviceId, payload) !== sig) return { ok: false, reason: 'الكود غلط — اتأكد من الحروف والأرقام.' };
+  let ok = false;
+  try {
+    ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, await pubKey(), sig, enc.encode(CODE_PREFIX + payload));
+  } catch (e) { ok = false; }
+  if (!ok) return { ok: false, reason: 'الكود غلط أو متعدّل — اطلب كود جديد.' };
   const activateByMs = (activateBy + EPOCH_DAY) * DAY_MS + DAY_MS - 1;
   if (now > activateByMs) return { ok: false, reason: 'الكود ده انتهت صلاحيته — اطلب كود جديد.' };
   return { ok: true, kind, activateBy: activateByMs };
@@ -264,24 +279,134 @@ function licenseLabel(l) {
 }
 
 
+/* ============================================================
+   مولّد الأكواد: المفتاح الخاص متخزن مقفول بكلمة سر
+   (PBKDF2-SHA256 ٢٥٠ ألف دورة + AES-256-GCM).
+   من غير الكلمة، الصفحة مش بتقدر توقّع أي كود صالح.
+   ============================================================ */
+
+const KEY_BOX = {
+  "salt": "tqLpqiindVMZPQ3AR6rIvg==",
+  "iv": "zf5dVxgHxA5BOwRw",
+  "ct": "nQD3PVvQ/18PBtmYmWBa/smkJ9FH97ZfWkp+zL7hPMLjNjbhS5CjUA7mK+c4E/fG3SSiex9po1pLCWNnfnPYIjUhNiYUtLvDYcs05w1BETz4oJUXco+L4k4Ts0Y9zo+3ubyTG6JYrHeuN6mw3r+e4adm6ZDV0dLhsTs7BL6zVN2iOvs2IgNNuQPHR/5TvaRTZyNZ22zuBNTZ+g==",
+  "iter": 250000
+};          /* { salt, iv, ct, iter } — كله base64 */
+const PASS_STORE = 'bgd_keys_pass_v2';
+
+function b64d(s) {
+  const bin = atob(s);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+let signKey = null;
+
+async function unlockWith(pass) {
+  if (!globalThis.crypto || !crypto.subtle) throw new Error('المتصفح مش بيدعم التشفير');
+  const km = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']);
+  const kek = await crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt: b64d(KEY_BOX.salt), iterations: KEY_BOX.iter, hash: 'SHA-256' },
+    km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const pkcs8 = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(KEY_BOX.iv) }, kek, b64d(KEY_BOX.ct));
+  signKey = await crypto.subtle.importKey('pkcs8', pkcs8, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  return true;
+}
+
+function sigToChars(sig) {
+  let bits = '';
+  for (const b of sig) bits += b.toString(2).padStart(8, '0');
+  let out = '';
+  for (let i = 0; i < SIG_CHARS; i++) out += ALPHABET[parseInt(bits.slice(i * 5, i * 5 + 5).padEnd(5, '0'), 2)];
+  return out;
+}
+
+async function issueCode(deviceId, kind, activateByMs) {
+  if (!signKey) throw new Error('المولّد مقفول');
+  const payload = deviceTag(deviceId) + kind + encodeDay(dayOf(activateByMs));
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, signKey, enc.encode(CODE_PREFIX + payload)));
+  return group(payload + sigToChars(sig));
+}
+
+/* ---------------- واجهة المولّد ---------------- */
+const $ = (id) => document.getElementById(id);
+
+function setGate(open) {
+  $('gate').hidden = open;
+  $('tool').hidden = !open;
+}
+
+async function tryRemembered() {
+  let saved = null;
+  try { saved = localStorage.getItem(PASS_STORE); } catch (e) { saved = null; }
+  if (!saved) return;
+  try { await unlockWith(saved); setGate(true); }
+  catch (e) { try { localStorage.removeItem(PASS_STORE); } catch (_) {} }
+}
+
+$('btnUnlock').onclick = async () => {
+  const pass = $('pass').value;
+  const msg = $('gateMsg');
+  if (!pass) { msg.textContent = 'اكتب الكلمة الأول.'; return; }
+  $('btnUnlock').disabled = true;
+  msg.textContent = 'بنجهّز المفتاح…';
+  try {
+    await unlockWith(pass);
+    if ($('remember').checked) { try { localStorage.setItem(PASS_STORE, pass); } catch (e) {} }
+    else { try { localStorage.removeItem(PASS_STORE); } catch (e) {} }
+    msg.textContent = '';
+    $('pass').value = '';
+    setGate(true);
+  } catch (e) {
+    msg.textContent = 'الكلمة غلط — المولّد لسه مقفول.';
+  }
+  $('btnUnlock').disabled = false;
+};
+
+$('pass').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnUnlock').click(); });
+
+$('btnForget').onclick = () => {
+  try { localStorage.removeItem(PASS_STORE); } catch (e) {}
+  signKey = null;
+  $('out').innerHTML = '';
+  setGate(false);
+};
+
 function dayMs(n) { return Date.now() + n * 86400000; }
 
-function show(kind) {
-  const dev = document.getElementById('dev').value.trim().toUpperCase();
-  const out = document.getElementById('out');
+async function show(kind) {
+  const out = $('out');
+  const dev = $('dev').value.trim().toUpperCase();
+  if (!signKey) { out.innerHTML = '<p class="warn">المولّد مقفول — اكتب كلمة السر الأول.</p>'; return; }
   if (!dev) { out.innerHTML = '<p class="warn">اكتب معرّف الجهاز الأول.</p>'; return; }
-  const days = Number(document.getElementById('valid').value) || 90;
-  const code = issueCode(dev, kind, dayMs(days));
-  const check = verifyCode(dev, code);
-  out.innerHTML = '<div class="code">' + code + '</div>' +
-    '<p class="muted">' + (kind === 'T' ? 'تجربة ٧ أيام من لحظة التفعيل' : 'سنة كاملة من لحظة التفعيل') +
-    ' — لازم يتفعّل قبل ' + new Date(dayMs(days)).toLocaleDateString('ar-EG') +
-    ' · ' + (check.ok ? '<span class="ok">التوقيع سليم</span>' : 'خطأ في التوقيع') + '</p>';
-  const range = document.createRange(); range.selectNodeContents(out.querySelector('.code'));
-  const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+  const days = Number($('valid').value) || 90;
+  out.innerHTML = '<p class="muted">بنوقّع الكود…</p>';
+  try {
+    const code = await issueCode(dev, kind, dayMs(days));
+    const check = await verifyCode(dev, code);
+    out.innerHTML = '<div class="code" id="codeBox">' + code + '</div>' +
+      '<p class="muted">' + (kind === 'T' ? 'تجربة ٧ أيام من لحظة التفعيل' : 'سنة كاملة من لحظة التفعيل') +
+      ' — لازم يتفعّل قبل ' + new Date(dayMs(days)).toLocaleDateString('ar-EG') +
+      ' · ' + (check.ok ? '<span class="ok">التوقيع سليم</span>' : '<span class="warn">التوقيع مش سليم</span>') + '</p>' +
+      '<div class="row"><button id="btnCopy" class="soft">نسخ الكود</button></div>';
+    $('btnCopy').onclick = async () => {
+      try { await navigator.clipboard.writeText(code); $('btnCopy').textContent = 'اتنسخ'; }
+      catch (e) {
+        const r = document.createRange(); r.selectNodeContents($('codeBox'));
+        const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+        $('btnCopy').textContent = 'اتحدد — انسخه بنفسك';
+      }
+    };
+  } catch (e) {
+    out.innerHTML = '<p class="warn">حصلت مشكلة في التوقيع — أعد تحميل الصفحة وافتحها بالكلمة تاني.</p>';
+  }
 }
-document.getElementById('btnT').onclick = () => show('T');
-document.getElementById('btnY').onclick = () => show('Y');
+
+$('btnT').onclick = () => show('T');
+$('btnY').onclick = () => show('Y');
+
+tryRemembered();
+
 </script>
 </body>
 </html>
