@@ -378,6 +378,8 @@ $('btnForget').onclick = () => {
 
 
 /* ---------- تسجيل الكود على سيرفر التفعيل ---------- */
+const DEFAULT_SRV = 'https://script.google.com/macros/s/AKfycbxH9OyFKcjm52diyvlSp7B8Jh97J2wuMqrKC7ZNeGjlvtfvFFGOQcfrZQnUPL0AHaCo/exec';
+const DEFAULT_TOK = 'CG6ydBtSRqJcSzK93vEh8Q1vt92Pz52PZBHQBrGS310n';
 const SRV_STORE = 'bgd_keys_srv';
 const TOK_STORE = 'bgd_keys_tok';
 
@@ -407,9 +409,9 @@ async function registerOnServer(deviceId, code, kind, activateByMs) {
 }
 
 try {
-  const s = localStorage.getItem(SRV_STORE); if (s) $('srv').value = s;
-  const t = localStorage.getItem(TOK_STORE); if (t) $('tok').value = t;
-} catch (e) {}
+  const s = localStorage.getItem(SRV_STORE); $('srv').value = s || DEFAULT_SRV;
+  const t = localStorage.getItem(TOK_STORE); $('tok').value = t || DEFAULT_TOK;
+} catch (e) { $('srv').value = DEFAULT_SRV; $('tok').value = DEFAULT_TOK; }
 $('srv').addEventListener('change', () => { try { localStorage.setItem(SRV_STORE, $('srv').value.trim()); } catch (e) {} });
 $('tok').addEventListener('change', () => { try { localStorage.setItem(TOK_STORE, $('tok').value.trim()); } catch (e) {} });
 
