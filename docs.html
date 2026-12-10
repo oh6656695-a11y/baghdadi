@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>توثيق مشروع «كاشير ذكي» — نظام نقاط بيع عربي للمحلات الصغيرة</title>
+<title>توثيق مشروع «سوبر ماركت البغدادي» — نظام نقاط بيع عربي للمحلات الصغيرة</title>
 <link rel="stylesheet" href="styles.css">
 <style>
   .doc-body { max-width: 900px; margin: 0 auto; padding: 24px 18px 80px; background: #fff; }
@@ -18,7 +18,7 @@
   .doc-body th { background: #f4f8f7; font-weight: 800; }
   .doc-body code { background: #f1f5f9; padding: 1px 5px; border-radius: 5px; font-size: .85rem; direction: ltr; display: inline-block; }
   .doc-body pre { background: #0f1f2e; color: #e6f4f1; padding: 12px; border-radius: 10px; overflow-x: auto; direction: ltr; text-align: left; font-size: .8rem; }
-  .doc-cover { background: linear-gradient(160deg, #0f766e, #0b5d57); color: #fff; border-radius: 18px; padding: 26px 22px; margin-bottom: 22px; }
+  .doc-cover { background: linear-gradient(160deg, #0f7a4f, #0a5c3c); color: #fff; border-radius: 18px; padding: 26px 22px; margin-bottom: 22px; }
   .doc-cover h1 { color: #fff; }
   .doc-cover .meta { font-size: .9rem; opacity: .92; line-height: 2; }
   .doc-cover a { color: #ffe6b8; }
@@ -47,7 +47,7 @@
     .doc-body { max-width: none; padding: 0; }
     .doc-body h2 { page-break-after: avoid; }
     .fig, table, .note, .ok { page-break-inside: avoid; }
-    .doc-cover { background: #0f766e !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .doc-cover { background: #0f7a4f !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
 </style>
 </head>
@@ -56,7 +56,7 @@
 <header class="topbar no-print">
   <div class="brand">
     <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span>
-    <div class="brand-text"><strong>توثيق المشروع</strong><small>كاشير ذكي</small></div>
+    <div class="brand-text"><strong>توثيق المشروع</strong><small>سوبر ماركت البغدادي</small></div>
   </div>
   <div class="topbar-actions">
     <a class="btn btn-ghost" href="index.html">فتح النظام</a>
@@ -67,7 +67,7 @@
 <div class="doc-body">
 
   <div class="doc-cover">
-    <h1>كاشير ذكي</h1>
+    <h1>سوبر ماركت البغدادي</h1>
     <div class="meta">
       نظام نقاط بيع عربي للمحلات الصغيرة: إدخال الطلب بالصوت، باركود بالكاميرا، مخزون، تقارير، ويعمل بدون إنترنت.<br>
       <strong>مشروع تخرج</strong> — قسم نظم معلومات الأعمال<br>
@@ -98,7 +98,7 @@
 
   <h2 id="s1">١. ملخص تنفيذي</h2>
   <p>
-    «كاشير ذكي» تطبيق ويب عربي بالكامل لنقاط البيع، موجّه للمحلات الصغيرة والكافيهات والكشكات في مصر.
+    «سوبر ماركت البغدادي» تطبيق ويب عربي بالكامل لنقاط البيع، موجّه للمحلات الصغيرة والكافيهات والكشكات في مصر.
     البائع يطلب بصوته بالعامية («اتنين شاي وواحد قهوة»)، والنظام يفهم الطلب ويضيفه للفاتورة ويحسب الإجمالي،
     أو يمسح باركود المنتج بكاميرا الموبايل، أو يختار الصنف باللمس. مع كل بيعة يُخصم المخزون تلقائيًا،
     وتُبنى التقارير (مبيعات اليوم والأسبوع، أكثر الأصناف، أفضل وقت بيع، صافي الربح).
@@ -109,7 +109,7 @@
     تكلفة التشغيل صفر: لا اشتراك، ولا جهاز خاص، ولا سيرفر.
   </p>
   <div class="ok">
-    <strong>أهم ما تم تنفيذه فعليًا:</strong> ٥ شاشات عاملة (كاشير، أصناف، مخزون، تقارير، إعدادات)،
+    <strong>أهم ما تم تنفيذه فعليًا:</strong> ٦ شاشات عاملة (كاشير، أصناف، مخزون، تقارير، إعدادات، لوحة إدارة) + نظام تفعيل بالأكواد،
     محرّك فهم طلب عربي يفهم ٦٠+ صيغة كمية، قراءة باركود EAN-13 بالكاميرا مع توليد بطاقات باركود للطباعة،
     عمل أوفلاين كامل مع طابور مزامنة، وبيانات تجريبية لمحل مصري (٢٩ صنفًا وأكثر من ٥٨٠ فاتورة في ١٤ يومًا).
   </div>
@@ -317,7 +317,40 @@ parseOrder('شاي بلبن من غير سكر واتنين بسبوسة') →
     <figure class="fig"><img src="docs-desktop-products.jpg" alt="شاشة الأصناف"><figcaption>الأصناف: مجمّعة بالأقسام مع السعر والتكلفة والباركود والأسماء البديلة.</figcaption></figure>
   </div>
 
-  <h3>٨.٥ ملاحظات على التصميم</h3>
+  <h3>٨.٥ لوحة الإدارة</h3>
+  <p>
+    لوحة منفصلة عن شاشة الكاشير، بتفتح بكلمة سر (الافتراضية <code dir="ltr">1234</code> وبتتغير من تبويب التفعيل)،
+    وفيها ثلاث تبويبات: المخزون، المبيعات، التفعيل.
+  </p>
+  <figure class="fig mobile"><img src="docs-admin-stock.jpg" alt="لوحة الإدارة — المخزون">
+    <figcaption>المخزون: إضافة صنف جديد (اسم، قسم، سعر شراء، سعر بيع، كمية، حد أدنى، باركود يتولّد تلقائيًا)، وتعديل أي صنف في مكانه — التعديل بيتحفظ أول ما تخرج من الخانة.</figcaption></figure>
+  <figure class="fig mobile"><img src="docs-admin-sales.jpg" alt="لوحة الإدارة — المبيعات">
+    <figcaption>سجل المبيعات: كل فاتورة بالتاريخ والوقت بالثانية، مع فلتر يوم/فترة، وإجمالي المبيعات وعدد الفواتير ومتوسط الفاتورة والربح التقديري.</figcaption></figure>
+  <figure class="fig mobile"><img src="docs-admin-license.jpg" alt="لوحة الإدارة — التفعيل">
+    <figcaption>تبويب التفعيل: حالة النسخة، معرّف الجهاز اللي بيتبعت لمحمد عشان يطلع منه الكود، وخانة إدخال الكود، وتغيير كلمة سر الإدارة.</figcaption></figure>
+  <p class="note">
+    كل تعديل في اللوحة بيظهر في الكاشير والتقارير فورًا من غير refresh، لأن كل الشاشات بتقرأ من نفس قاعدة البيانات المحلية (IndexedDB)
+    وبتعيد الرسم بعد أي عملية. والفاتورة بتتفتح كاملة من زر «الفاتورة» في السجل، وتنطبع منه.
+  </p>
+
+  <h3>٨.٦ نظام الترخيص والأكواد</h3>
+  <p>
+    البرنامج بيتسلّم للمحل بنسختين من نفس الكود: <strong>نسخة عرض</strong> (اللي بتتشال على الموبايل للشرح، مفتوحة دايمًا ومكتوب عليها «نسخة تجريبية»)
+    و<strong>نسخة المحل</strong> اللي بتطلب كود تفعيل من أول تشغيل. الكود نوعين: كود تجربة بيفتح <strong>٧ أيام</strong> من لحظة التفعيل،
+    وكود دفع بيفتح <strong>سنة كاملة</strong>. بعد انتهاء المدة البرنامج بيدخل وضع قراءة فقط: البيع والتعديل بيتقفلوا،
+    والبيانات كلها (أصناف، فواتير، مخزون) بتفضل محفوظة زي ما هي، وتظهر شاشة «انتهت فترة التجربة — كلم محمد للتفعيل» ورقم التليفون.
+  </p>
+  <p>
+    الكود نفسه موقّع بـ HMAC-SHA256 ومربوط بمعرّف الجهاز ونوعه (تجربة/سنة) وتاريخ آخر يوم لاستخدامه، وفيه رقم عشوائي فمينفعش يتكرر.
+    التحقق بيحصل على الجهاز نفسه من غير إنترنت. المولّد ملف منفصل (<code dir="ltr">keys.html</code>) مش منشور على الموقع ولا بيتسلّم للمحل.
+  </p>
+  <p class="note">
+    <strong>حدود الحماية بصراحة:</strong> المفتاح السري لازم يكون جوّه التطبيق عشان التحقق يشتغل أوفلاين، فهو متخزن مشفّر ومش باسم صريح،
+    لكن أي حد خبير يفتح ملفات الجافاسكريبت ويقراها بعناية يقدر يوصله ويولّد أكواد. وكمان التفعيل متخزن في IndexedDB، فأي حد يعرف يعدّل قاعدة البيانات يقدر يزوّر التفعيل.
+    اللي بيمنعه النظام فعلاً: نسخ الكود لجهاز تاني، وإعادة استخدام نفس الكود، واستخدام كود منتهي. حماية كاملة بتحتاج سيرفر يتحقق من الكود.
+  </p>
+
+  <h3>٨.٧ ملاحظات على التصميم</h3>
   <ul>
     <li>الواجهة RTL من الأساس، والخط عربي (Cairo) محفوظ محليًا فمش بيتأثر بقطع النت.</li>
     <li>الأهداف اللمسية ٤٢ بكسل على الأقل، والأزرار الأساسية كبيرة عشان تنفع في وقت الزحمة.</li>
