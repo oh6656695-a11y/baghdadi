@@ -82,8 +82,8 @@ const enc = new TextEncoder();
 const PUBLIC_JWK = {
   "kty": "EC",
   "crv": "P-256",
-  "x": "b3ZDiJrdeBfdmtVKRHpIptKVitN0vBTZHGBz-uln-0w",
-  "y": "1oQUJFxjxbcBNFqSwWjXQ-gSSLZHUrRmOyCkrSVklC0"
+  "x": "yd2sJpn80WTuP6XbNJZRl3h70-88HNnp0Til1FNTUo4",
+  "y": "5SndowoIaO88jrfuJzkgjpdp8ArUJTC_M7VU_14tX2M"
 };
 
 const CODE_PREFIX = 'BGD1|';
