@@ -44,6 +44,10 @@ async function init() {
   state.settings = await db.getSettings();
   await initLicense();
   await reloadData();
+  /* نسخة العرض: لو الجهاز جديد وفاضي، نحمّل البيانات التجريبية تلقائيًا (ما بتمسحش أي بيانات موجودة) */
+  if (L.BUILD_MODE === 'demo' && state.products.length === 0) {
+    try { await seedDemo(true); } catch (e) { console.warn('auto seed', e); }
+  }
   state.voiceIndex = buildIndex(state.products);
   renderAll();
   wireEvents();
@@ -902,8 +906,8 @@ async function restoreJson(file) {
   }
 }
 
-async function seedDemo() {
-  if (!confirm('هيتم مسح البيانات الحالية وتحميل بيانات تجريبية لمحل مصري + مبيعات آخر ١٤ يوم. نكمل؟')) return;
+async function seedDemo(quiet) {
+  if (!quiet && !confirm('هيتم مسح البيانات الحالية وتحميل بيانات تجريبية لمحل مصري + مبيعات آخر ١٤ يوم. نكمل؟')) return;
   await db.clear('products'); await db.clear('sales');
   await db.clear('movements'); await db.clear('outbox');
   const products = makeDemoProducts();
@@ -916,7 +920,7 @@ async function seedDemo() {
   state.settings = await db.getSettings();
   await reloadData();
   renderAll();
-  toast('تم تحميل البيانات التجريبية', 'ok');
+  if (!quiet) toast('تم تحميل البيانات التجريبية', 'ok');
 }
 
 async function wipeAll() {

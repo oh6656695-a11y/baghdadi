@@ -1,5 +1,5 @@
 /* Service Worker — بيخلي النظام يفتح ويشتغل بدون إنترنت بعد أول زيارة */
-const CACHE = 'kashier-v1.1.0';
+const CACHE = 'baghdadi-demo-v1';
 const ASSETS = [
   './',
   'index.html',
@@ -34,7 +34,7 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(
-    caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    caches.keys().then(keys => Promise.all(keys.filter(k => k.indexOf('baghdadi-demo') === 0 && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
